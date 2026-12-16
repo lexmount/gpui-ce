@@ -5883,6 +5883,7 @@ impl Window {
         let keystroke = keystroke.with_simulated_ime();
         let result = self.dispatch_event(
             PlatformInput::KeyDown(KeyDownEvent {
+                physical_key: None,
                 keystroke: keystroke.clone(),
                 is_held: false,
                 prefer_character_input: false,
@@ -6633,6 +6634,7 @@ impl Window {
 
         'replay: for replay in replays {
             let event = KeyDownEvent {
+                physical_key: None,
                 keystroke: replay.keystroke.clone(),
                 is_held: false,
                 prefer_character_input: true,

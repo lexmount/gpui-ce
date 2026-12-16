@@ -128,11 +128,13 @@ pub(crate) unsafe fn platform_input_from_native(
                 }))
             }
             NSEventType::KeyDown => Some(PlatformInput::KeyDown(KeyDownEvent {
+                physical_key: Some(u32::from(native_event.keyCode())),
                 keystroke: parse_keystroke(native_event),
                 is_held: native_event.isARepeat(),
                 prefer_character_input: false,
             })),
             NSEventType::KeyUp => Some(PlatformInput::KeyUp(KeyUpEvent {
+                physical_key: Some(u32::from(native_event.keyCode())),
                 keystroke: parse_keystroke(native_event),
             })),
             NSEventType::LeftMouseDown
@@ -560,4 +562,30 @@ fn chars_for_modified_key(code: CGKeyCode, modifiers: u32) -> String {
         CFRelease(keyboard.cast());
     }
     String::from_utf16(&buffer[..buffer_size]).unwrap_or_default()
+}
+
+#[test]
+fn physical_key_survives_releasing_shift_before_the_key() {
+    use objc2::rc::Retained;
+    use objc2_foundation::{NSPoint, NSString};
+
+    let event = |kind, flags, text: &str| {
+        let chars = NSString::from_str(text);
+        let native = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
+            kind, NSPoint::new(0., 0.), flags, 0., 0, None, &chars, &chars, false, 18,
+        ).unwrap();
+        // SAFETY: the retained event lives through the synchronous translation.
+        unsafe { platform_input_from_native(Retained::as_ptr(&native).cast_mut(), None) }.unwrap()
+    };
+    let PlatformInput::KeyDown(down) =
+        event(NSEventType::KeyDown, NSEventModifierFlags::Shift, "!")
+    else {
+        panic!()
+    };
+    let PlatformInput::KeyUp(up) = event(NSEventType::KeyUp, NSEventModifierFlags::empty(), "1")
+    else {
+        panic!()
+    };
+    assert_eq!(down.physical_key, Some(18));
+    assert_eq!(up.physical_key, down.physical_key);
 }

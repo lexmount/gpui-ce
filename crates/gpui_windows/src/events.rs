@@ -420,7 +420,10 @@ impl WindowsWindowInner {
 
     fn handle_syskeyup_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
         let input = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
-            PlatformInput::KeyUp(KeyUpEvent { keystroke })
+            PlatformInput::KeyUp(KeyUpEvent {
+                physical_key: physical_key(lparam),
+                keystroke,
+            })
         })?;
         let mut func = self.state.callbacks.input.take()?;
 
@@ -440,6 +443,7 @@ impl WindowsWindowInner {
             &self.state,
             |keystroke, prefer_character_input| {
                 PlatformInput::KeyDown(KeyDownEvent {
+                    physical_key: physical_key(lparam),
                     keystroke,
                     is_held: lparam.0 & (0x1 << 30) > 0,
                     prefer_character_input,
@@ -462,7 +466,10 @@ impl WindowsWindowInner {
 
     fn handle_keyup_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
         let Some(input) = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
-            PlatformInput::KeyUp(KeyUpEvent { keystroke })
+            PlatformInput::KeyUp(KeyUpEvent {
+                physical_key: physical_key(lparam),
+                keystroke,
+            })
         }) else {
             return Some(1);
         };
@@ -1459,6 +1466,12 @@ impl Drop for ImeContext {
             ImmReleaseContext(self.hwnd, self.himc).ok().log_err();
         }
     }
+}
+
+// Include the extended bit so keypad keys stay distinct from their main-keyboard equivalents.
+fn physical_key(lparam: LPARAM) -> Option<u32> {
+    let code = u32::from(lparam.hiword() & 0x1ff);
+    (code != 0).then_some(code)
 }
 
 fn handle_key_event<F>(

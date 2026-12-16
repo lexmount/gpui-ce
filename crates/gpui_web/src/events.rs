@@ -539,11 +539,15 @@ impl WebWindowInner {
             key_char: None,
         };
         self.dispatch_input(PlatformInput::KeyDown(KeyDownEvent {
+            physical_key: None,
             keystroke: keystroke.clone(),
             is_held: false,
             prefer_character_input: false,
         }));
-        self.dispatch_input(PlatformInput::KeyUp(KeyUpEvent { keystroke }));
+        self.dispatch_input(PlatformInput::KeyUp(KeyUpEvent {
+            physical_key: None,
+            keystroke,
+        }));
     }
 
     fn register_pointer_move(self: &Rc<Self>) -> EventListenerHandle {
@@ -731,6 +735,7 @@ impl WebWindowInner {
             };
 
             let result = this.dispatch_input(PlatformInput::KeyDown(KeyDownEvent {
+                physical_key: None,
                 keystroke,
                 is_held,
                 prefer_character_input: false,
@@ -789,7 +794,10 @@ impl WebWindowInner {
                 key_char,
             };
 
-            let result = this.dispatch_input(PlatformInput::KeyUp(KeyUpEvent { keystroke }));
+            let result = this.dispatch_input(PlatformInput::KeyUp(KeyUpEvent {
+                physical_key: None,
+                keystroke,
+            }));
             if let Some(result) = result {
                 if !result.propagate {
                     event.prevent_default();

@@ -23,6 +23,9 @@ pub trait GestureEvent: InputEvent {}
 /// The key down event equivalent for the platform.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct KeyDownEvent {
+    /// Native key position, stable across modifier and layout changes on desktop.
+    /// Synthetic events and backends without a hardware code use `None`.
+    pub physical_key: Option<u32>,
     /// The keystroke that was generated.
     pub keystroke: Keystroke,
 
@@ -45,6 +48,9 @@ impl KeyEvent for KeyDownEvent {}
 /// The key up event equivalent for the platform.
 #[derive(Clone, Debug)]
 pub struct KeyUpEvent {
+    /// Native key position, stable across modifier and layout changes on desktop.
+    /// Synthetic events and backends without a hardware code use `None`.
+    pub physical_key: Option<u32>,
     /// The keystroke that was released.
     pub keystroke: Keystroke,
 }

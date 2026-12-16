@@ -487,12 +487,16 @@ mod tests {
     fn activate_key(cx: &mut VisualTestContext, key: &str) {
         let keystroke = Keystroke::parse(key).unwrap();
         cx.simulate_event(KeyDownEvent {
+            physical_key: None,
             keystroke: keystroke.clone(),
             is_held: false,
             prefer_character_input: false,
         });
 
-        cx.simulate_event(KeyUpEvent { keystroke });
+        cx.simulate_event(KeyUpEvent {
+            physical_key: None,
+            keystroke,
+        });
     }
 
     #[gpui::test]

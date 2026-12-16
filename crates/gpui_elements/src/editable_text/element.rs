@@ -1095,6 +1095,7 @@ mod tests {
         fn key_down(&mut self, keystroke: &str) {
             let keystroke = Keystroke::parse(keystroke).unwrap();
             self.dispatch(PlatformInput::KeyDown(KeyDownEvent {
+                physical_key: None,
                 keystroke,
                 is_held: false,
                 prefer_character_input: false,
@@ -1103,7 +1104,10 @@ mod tests {
 
         fn key_up(&mut self, keystroke: &str) {
             let keystroke = Keystroke::parse(keystroke).unwrap();
-            self.dispatch(PlatformInput::KeyUp(KeyUpEvent { keystroke }));
+            self.dispatch(PlatformInput::KeyUp(KeyUpEvent {
+                physical_key: None,
+                keystroke,
+            }));
         }
 
         fn change_modifiers(&mut self, modifiers: Modifiers) {
