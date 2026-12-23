@@ -6,6 +6,39 @@ use crate::{
     StatefulInteractiveElement, Styled, TestAppContext, canvas, div, px,
 };
 
+#[gpui::test]
+fn hidden_cursor_tracks_the_hovered_region_across_moves(cx: &mut TestAppContext) {
+    use crate::CursorStyle::{Arrow, Hidden, PointingHand};
+
+    struct HiddenCursorView;
+    impl Render for HiddenCursorView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size(px(100.))
+                .cursor(Hidden)
+                .child(div().size(px(20.)).cursor(PointingHand))
+        }
+    }
+
+    let window = cx.add_window(|_, _| HiddenCursorView);
+    for (x, expected) in [
+        (30., Hidden),
+        (40., Hidden),
+        (5., PointingHand),
+        (50., Hidden),
+        (110., Arrow),
+    ] {
+        window
+            .update(cx, |_, window, cx| {
+                window.active.set(true);
+                window.hovered.set(true);
+                window.simulate_mouse_move(point(px(x), px(10.)), cx);
+            })
+            .unwrap();
+        assert_eq!(cx.cursor_style(), expected);
+    }
+}
+
 struct PositionCursorView {
     renders: Rc<Cell<usize>>,
     resolutions: Rc<Cell<usize>>,

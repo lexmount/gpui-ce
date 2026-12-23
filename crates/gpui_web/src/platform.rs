@@ -685,6 +685,7 @@ fn cursor_style_to_css(style: CursorStyle) -> &'static str {
         CursorStyle::DragLink => "alias",
         CursorStyle::DragCopy => "copy",
         CursorStyle::ContextualMenu => "context-menu",
+        CursorStyle::Hidden => "none",
     }
 }
 

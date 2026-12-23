@@ -28,18 +28,18 @@ use foreign_types::ForeignTypeRef;
 use futures::channel::oneshot;
 use gpui_util::ResultExt;
 use objc2::{
-    MainThreadMarker, class, msg_send,
+    AnyThread, MainThreadMarker, class, msg_send,
     rc::Retained,
     runtime::{AnyClass, AnyObject as Objc2Object, AnyProtocol, Bool, ClassBuilder, Sel},
     sel,
 };
 use objc2_app_kit::{
-    NSAlert, NSAlertStyle, NSBackingStoreType, NSBeep, NSButton as Objc2NSButton,
+    NSAlert, NSAlertStyle, NSBackingStoreType, NSBeep, NSButton as Objc2NSButton, NSCursor,
     NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSEventModifierFlags, NSEventType,
-    NSRequestUserAttentionType, NSScreen, NSView as Objc2NSView, NSViewLayerContentsRedrawPolicy,
-    NSVisualEffectMaterial, NSVisualEffectState, NSWindow as Objc2NSWindow,
-    NSWindowButton as Objc2NSWindowButton, NSWindowCollectionBehavior, NSWindowOcclusionState,
-    NSWindowOrderingMode, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSImage, NSRequestUserAttentionType, NSScreen, NSView as Objc2NSView,
+    NSViewLayerContentsRedrawPolicy, NSVisualEffectMaterial, NSVisualEffectState,
+    NSWindow as Objc2NSWindow, NSWindowButton as Objc2NSWindowButton, NSWindowCollectionBehavior,
+    NSWindowOcclusionState, NSWindowOrderingMode, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
     NSInteger, NSNotFound, NSOperatingSystemVersion, NSPoint as Objc2NSPoint, NSRange,
@@ -2583,6 +2583,16 @@ unsafe extern "C" fn dealloc_view(this: &Objc2Object, _: Sel) {
     }
 }
 
+thread_local! {
+    // A transparent cursor follows the view's cursor rect, including when the mouse
+    // moves or leaves the window, without changing AppKit's global hide count.
+    static HIDDEN_CURSOR: Retained<NSCursor> = {
+        let draw = RcBlock::new(|_: Objc2NSRect| Bool::YES);
+        let image = NSImage::imageWithSize_flipped_drawingHandler(NSSize::new(1., 1.), false, &draw);
+        NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, Objc2NSPoint::new(0., 0.))
+    };
+}
+
 unsafe extern "C" fn reset_cursor_rects(this: &Objc2Object, _: Sel) {
     // SAFETY: AppKit invokes cursor-rect updates on the main thread for GPUIView instances,
     // whose WINDOW_STATE_IVAR is initialized when the view is created. The cursor registered
@@ -2594,6 +2604,9 @@ unsafe extern "C" fn reset_cursor_rects(this: &Objc2Object, _: Sel) {
         let cursor_style = window_state.lock().cursor_style;
 
         let cursor: ObjcId = match cursor_style {
+            CursorStyle::Hidden => {
+                HIDDEN_CURSOR.with(|cursor| Retained::as_ptr(cursor).cast_mut().cast())
+            }
             CursorStyle::Arrow => msg_send![class!(NSCursor), arrowCursor],
             CursorStyle::IBeam => msg_send![class!(NSCursor), IBeamCursor],
             CursorStyle::Crosshair => msg_send![class!(NSCursor), crosshairCursor],
