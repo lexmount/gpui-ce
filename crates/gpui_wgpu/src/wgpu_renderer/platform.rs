@@ -64,6 +64,38 @@ impl WgpuRenderer {
         )
     }
 
+    /// The ability owns the native window and delivers destruction on the UI thread.
+    #[cfg(target_env = "ohos")]
+    pub fn new_ohos(
+        context: GpuContext,
+        window: &impl HasWindowHandle,
+        config: WgpuSurfaceConfig,
+    ) -> anyhow::Result<Self> {
+        #[derive(Debug, Clone, Copy)]
+        struct OhosDisplay;
+        impl HasDisplayHandle for OhosDisplay {
+            fn display_handle(
+                &self,
+            ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError>
+            {
+                Ok(raw_window_handle::DisplayHandle::ohos())
+            }
+        }
+        Self::new_for_target(
+            context,
+            &|| Some(Box::new(OhosDisplay)),
+            NativeSurfaceTarget::Window(window.window_handle()?.as_raw()),
+            config,
+            None,
+            None,
+        )
+    }
+
+    #[cfg(target_env = "ohos")]
+    pub fn is_surface_configured(&self) -> bool {
+        self.target.is_configured()
+    }
+
     #[cfg(not(target_family = "wasm"))]
     fn new_for_target(
         gpu_context: GpuContext,

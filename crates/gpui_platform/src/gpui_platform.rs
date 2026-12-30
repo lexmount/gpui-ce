@@ -3,13 +3,25 @@
 
 pub use gpui::Platform;
 
+#[cfg(target_env = "ohos")]
+pub use gpui_ohos::{OpenHarmonyApp, PlatformOptions, current_platform, try_current_platform};
+
+/// An OHOS app is supplied by the ability's lifecycle callback.
+#[cfg(target_env = "ohos")]
+pub fn application(app: OpenHarmonyApp) -> gpui::Application {
+    gpui::Application::with_platform(current_platform(app, false))
+}
+
+#[cfg(not(target_env = "ohos"))]
 use std::rc::Rc;
 
 /// Returns a background executor for the current platform.
+#[cfg(not(target_env = "ohos"))]
 pub fn background_executor() -> gpui::BackgroundExecutor {
     current_platform(true).background_executor()
 }
 
+#[cfg(not(target_env = "ohos"))]
 pub fn application() -> gpui::Application {
     #[cfg(target_family = "wasm")]
     {
@@ -20,6 +32,7 @@ pub fn application() -> gpui::Application {
     gpui::Application::with_platform(current_platform(false))
 }
 
+#[cfg(not(target_env = "ohos"))]
 pub fn headless() -> gpui::Application {
     gpui::Application::with_platform(current_platform(true))
 }
@@ -54,6 +67,7 @@ pub fn web_init() {
 }
 
 /// Returns the default [`Platform`] for the current OS.
+#[cfg(not(target_env = "ohos"))]
 pub fn current_platform(headless: bool) -> Rc<dyn Platform> {
     #[cfg(target_os = "macos")]
     {

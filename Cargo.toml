@@ -4,6 +4,7 @@ members = [
   "./crates/gpui_render/",
   "./crates/gpui_web/",
   "./crates/gpui_wgpu/",
+  "./crates/gpui_ohos/",
   "./crates/gpui_ce_parley/",
   "./crates/gpui_linux/",
   "./crates/gpui_macos/",

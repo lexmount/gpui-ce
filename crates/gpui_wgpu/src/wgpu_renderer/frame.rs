@@ -374,6 +374,25 @@ impl<'a> FrameEncoder<'a> {
                 );
             }
         }
+        #[cfg(target_env = "ohos")]
+        if self.renderer.resources().instances.transport()
+            == super::buffers::InstanceTransport::DataTexture
+        {
+            // The draws are already encoded. A copy appended to that encoder
+            // would make each batch sample the previous frame's instance data.
+            let resources = self.renderer.resources();
+            let mut uploads =
+                resources
+                    .device
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                        label: Some("OHOS instance upload"),
+                    });
+            self.instances.finish(&mut uploads);
+            resources.queue.submit([uploads.finish()]);
+        } else {
+            self.instances.finish(&mut self.encoder);
+        }
+        #[cfg(not(target_env = "ohos"))]
         self.instances.finish(&mut self.encoder);
         self.renderer.resources().finish_frame_uploads();
         let command_buffer = self.encoder.finish();

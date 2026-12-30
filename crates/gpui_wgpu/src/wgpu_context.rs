@@ -75,6 +75,11 @@ impl NativeBackend {
             backend: self,
             raw: wgpu::Instance::new(wgpu::InstanceDescriptor {
                 backends: self.into(),
+                // OHOS emulator libdgles can crash when creating an EGL debug context.
+                #[cfg(target_env = "ohos")]
+                flags: wgpu::InstanceFlags::default()
+                    - (wgpu::InstanceFlags::DEBUG | wgpu::InstanceFlags::VALIDATION),
+                #[cfg(not(target_env = "ohos"))]
                 flags: wgpu::InstanceFlags::default(),
                 backend_options,
                 memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
@@ -727,6 +732,13 @@ impl WgpuContext {
         extra_requirements: Option<&WgpuDeviceRequirements>,
     ) -> anyhow::Result<SelectedAdapter> {
         let mut adapters: Vec<_> = instance.enumerate_adapters(backend.into()).await;
+        #[cfg(target_env = "ohos")]
+        if backend == NativeBackend::Gl {
+            adapters = adapters
+                .into_iter()
+                .map(|adapter| prepare_ohos_adapter(instance, adapter))
+                .collect();
+        }
 
         if adapters.is_empty() {
             anyhow::bail!("No GPU adapters found");
@@ -899,7 +911,8 @@ impl WgpuContext {
         let required_usages = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
         let bgra_features = adapter.get_texture_format_features(wgpu::TextureFormat::Bgra8Unorm);
         let rgba_features = adapter.get_texture_format_features(wgpu::TextureFormat::Rgba8Unorm);
-        #[cfg(target_family = "wasm")]
+        // Maleoon 916 advertises BGRA support but samples the image atlas as transparent on GLES.
+        #[cfg(any(target_family = "wasm", target_env = "ohos"))]
         if adapter.get_info().backend == wgpu::Backend::Gl
             && rgba_features.allowed_usages.contains(required_usages)
         {
@@ -1101,4 +1114,56 @@ mod tests {
             parse_pci_id(&format!("{:#X}", 0x1234)).unwrap(),
         );
     }
+}
+
+// Adapted from ohos-rs/gpui-ohos (MIT OR Apache-2.0).
+#[cfg(target_env = "ohos")]
+fn prepare_ohos_adapter(instance: &wgpu::Instance, adapter: wgpu::Adapter) -> wgpu::Adapter {
+    use wgpu::hal::Instance as _;
+    let webgl2_minimum = wgpu::Limits::downlevel_webgl2_defaults().max_inter_stage_shader_variables;
+    let info = adapter.get_info();
+    if info.backend != wgpu::Backend::Gl || adapter.limits().max_inter_stage_shader_variables != 7 {
+        return adapter;
+    }
+
+    if let Some(hal_instance) = unsafe { instance.as_hal::<wgpu::hal::api::Gles>() } {
+        // SAFETY: The exposed adapters are enumerated from the HAL instance owned by
+        // this exact wgpu instance and are immediately imported back into it.
+        let mut hal_adapters = unsafe { hal_instance.enumerate_adapters(None) };
+        let selected_index = hal_adapters.iter().position(|candidate| {
+            candidate.info.device == info.device && candidate.info.name == info.name
+        });
+        if let Some(index) = selected_index {
+            let mut hal_adapter = hal_adapters.swap_remove(index);
+            // OpenHarmony's GLES compatibility layer reports GL_MAX_VARYING_COMPONENTS
+            // using a non-component unit. wgpu-hal divides that value by four and exposes
+            // only 7 variables on the emulator, although GLES 3 guarantees at least 15.
+            // Correct the imported adapter metadata in the platform adaptation layer.
+            if hal_adapter
+                .capabilities
+                .limits
+                .max_inter_stage_shader_variables
+                == 7
+            {
+                log::warn!(
+                    "Correcting OpenHarmony GLES max_inter_stage_shader_variables from {} to {}",
+                    hal_adapter
+                        .capabilities
+                        .limits
+                        .max_inter_stage_shader_variables,
+                    webgl2_minimum
+                );
+                hal_adapter
+                    .capabilities
+                    .limits
+                    .max_inter_stage_shader_variables = webgl2_minimum;
+            }
+
+            // SAFETY: `hal_adapter` was created by `hal_instance`, which is the internal
+            // GLES instance backing `instance`.
+            return unsafe { instance.create_adapter_from_hal(hal_adapter) };
+        }
+    }
+
+    adapter
 }

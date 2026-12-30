@@ -61,8 +61,11 @@ gpui_wgpu = { workspace = true, features = ["test-support"] }
 gpui_windows.workspace = true
 gpui = { workspace = true, features = ["windows-manifest"] }
 
-[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+[target.'cfg(all(not(target_env = "ohos"), any(target_os = "linux", target_os = "freebsd")))'.dependencies]
 gpui_linux.workspace = true
+
+[target.'cfg(target_env = "ohos")'.dependencies]
+gpui_ohos = { package = "gpui-ce-ohos", path = "../gpui_ohos" }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 gpui_web = { path = "../gpui_web", version = "0.4.0", package = "gpui_ce_web", default-features = false }
